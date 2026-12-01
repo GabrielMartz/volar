@@ -79,14 +79,17 @@ git push -u origin main
 
 1. **Add New → Project** e importa el repositorio de GitHub.
 2. Framework: **Next.js** (se detecta solo). No cambies los comandos de build: Vercel usa
-   automáticamente el script `vercel-build` de `package.json`, que **aplica las migraciones** y compila:
-   `prisma generate && prisma migrate deploy && next build`.
+   automáticamente el script `vercel-build` de `package.json`, que **crea las tablas, carga los datos y compila**:
+   `prisma generate && prisma migrate deploy && prisma db seed && next build`.
 3. En **Environment Variables** añade (para *Production* y *Preview*):
 
    | Variable | Valor |
    |---|---|
    | `DATABASE_URL` | La `MYSQL_PUBLIC_URL` de Railway |
    | `AUTH_SECRET` | Un texto aleatorio de 48+ caracteres (ver comando abajo) |
+   | `ADMIN_NAME` | Nombre del administrador (ej.: `Administrador`) |
+   | `ADMIN_EMAIL` | Correo con el que entrarás al panel |
+   | `ADMIN_PASSWORD` | Contraseña del administrador (mínimo 8 caracteres) |
 
    ```bash
    node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
@@ -95,31 +98,20 @@ git push -u origin main
 4. Opcional (latencia): en **Settings → Functions → Region**, elige la región más cercana a la de tu base de
    datos en Railway (por ejemplo, `iad1` si Railway está en *US East*).
 5. **Deploy.** Al terminar, abre `https://TU-APP.vercel.app/api/salud`: debe responder
-   `{"ok":true,"destinos":0,"paquetes":0}` (las tablas existen pero aún están vacías).
+   `{"ok":true,"destinos":8,"paquetes":11}`.
 
-### Paso 4 · Cargar datos de demostración y crear el administrador
+### Paso 4 · Datos de demostración (automático)
 
-El seed se ejecuta **una vez desde tu equipo**, apuntando a la base de Railway. En tu archivo `.env` local pon:
+En el log de build de Vercel verás `✔ 8 destinos y 11 paquetes` y `✔ Administrador creado: …`.
+El seed corre en **cada deploy** y es seguro repetirlo:
 
-```env
-DATABASE_URL="(la MYSQL_PUBLIC_URL de Railway)"
-ADMIN_NAME="Administrador"
-ADMIN_EMAIL="tu-correo-de-admin@ejemplo.com"
-ADMIN_PASSWORD="una-contraseña-segura-de-8+-caracteres"
-```
+- El catálogo de ejemplo **solo se carga si la base no tiene destinos** (el primer deploy). Lo que edites o
+  borres desde el panel no vuelve a aparecer.
+- El administrador se crea si no existe. Si ya existe, **no** se cambia su contraseña. Para restablecerla,
+  añade en Vercel `ADMIN_RESET_PASSWORD=true`, vuelve a desplegar y después elimina esa variable.
+- Si `ADMIN_EMAIL`/`ADMIN_PASSWORD` no están definidos, el deploy funciona igual pero no se crea el administrador.
 
-y ejecuta:
-
-```bash
-npm install
-npm run db:seed
-```
-
-Verás `✔ 8 destinos y 11 paquetes` y `✔ Administrador listo: …`. Recarga el sitio: el catálogo ya aparece.
-
-- El seed es **idempotente y no destructivo**: si lo repites, solo crea lo que falte y no sobrescribe cambios
-  hechos desde el panel. Sí sincroniza la contraseña del administrador con `ADMIN_PASSWORD`.
-- Nunca subas `ADMIN_PASSWORD` al repositorio ni la configures en Vercel (no hace falta allí).
+También puedes ejecutarlo a mano desde tu equipo con `npm run db:seed` (con esas variables en tu `.env`).
 
 ### Paso 5 · Entrar como administrador
 
@@ -153,7 +145,7 @@ npm run dev                       # http://localhost:3000
 |---|---|
 | `npm run dev` | Servidor de desarrollo |
 | `npm run build` / `npm start` | Build y servidor de producción |
-| `npm run vercel-build` | Lo que ejecuta Vercel: generate + migrate deploy + build |
+| `npm run vercel-build` | Lo que ejecuta Vercel: generate + migrate deploy + seed + build |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | Genera tipos de rutas y ejecuta `tsc` |
 | `npm run check` | Lint + typecheck |

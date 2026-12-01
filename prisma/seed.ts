@@ -1,9 +1,12 @@
 /**
  * Seed reproducible de VOLAR: destinos, paquetes y administrador de demostración.
- * Ejecutar con: npm run db:seed  (requiere DATABASE_URL y ADMIN_* en .env)
+ * Se ejecuta automáticamente en cada deploy de Vercel (script vercel-build) y
+ * también a mano con: npm run db:seed  (requiere DATABASE_URL y ADMIN_*).
  *
- * Es idempotente y no destructivo: solo crea los destinos/paquetes que falten
- * (no sobrescribe los cambios hechos desde el panel de administración).
+ * Es seguro repetirlo:
+ *  - El catálogo de ejemplo solo se carga si no hay ningún destino.
+ *  - El administrador se crea si no existe; su contraseña solo se reescribe
+ *    si ADMIN_RESET_PASSWORD="true".
  */
 import "dotenv/config";
 import bcrypt from "bcryptjs";
@@ -329,6 +332,14 @@ const paquetes: PaqueteSeed[] = [
 ];
 
 async function seedDestinosYPaquetes() {
+  // El seed se ejecuta en cada deploy: el catálogo de ejemplo solo se carga
+  // en una base vacía, para no recrear lo que el administrador haya borrado.
+  const existentes = await prisma.destino.count();
+  if (existentes > 0) {
+    console.log(`• Catálogo ya cargado (${existentes} destinos): no se modifica.`);
+    return;
+  }
+
   const idPorSlug = new Map<string, number>();
 
   for (const d of destinos) {
@@ -365,19 +376,33 @@ async function seedAdmin() {
     console.warn("⚠ ADMIN_EMAIL o ADMIN_PASSWORD no están definidos: no se creó el administrador.");
     return;
   }
-  if (password.length < 8 || password.startsWith("replace-with")) {
+  if (password.length < 8 || password.startsWith("replace-with") || password === "CAMBIA_ESTA_CLAVE") {
     console.warn("⚠ ADMIN_PASSWORD debe tener al menos 8 caracteres y no ser el valor de ejemplo.");
     return;
   }
 
-  const passwordHash = await bcrypt.hash(password, 12);
-  await prisma.usuario.upsert({
-    where: { email },
-    // Si ya existe, se asegura el rol y se sincroniza la contraseña con .env.
-    update: { rol: "ADMIN", activo: true, passwordHash },
-    create: { email, nombre, apellido: "VOLAR", passwordHash, rol: "ADMIN" },
+  const existente = await prisma.usuario.findUnique({ where: { email }, select: { id: true } });
+  // Solo se reescribe la contraseña si se pide explícitamente; así un deploy
+  // no pisa la contraseña que el administrador haya cambiado desde la web.
+  const sincronizar = process.env.ADMIN_RESET_PASSWORD === "true";
+
+  if (existente) {
+    await prisma.usuario.update({
+      where: { id: existente.id },
+      data: {
+        rol: "ADMIN",
+        activo: true,
+        ...(sincronizar ? { passwordHash: await bcrypt.hash(password, 12) } : {}),
+      },
+    });
+    console.log(`• Administrador ya existe: ${email}${sincronizar ? " (contraseña restablecida)" : ""}`);
+    return;
+  }
+
+  await prisma.usuario.create({
+    data: { email, nombre, apellido: "VOLAR", passwordHash: await bcrypt.hash(password, 12), rol: "ADMIN" },
   });
-  console.log(`✔ Administrador listo: ${email}`);
+  console.log(`✔ Administrador creado: ${email}`);
 }
 
 async function main() {
