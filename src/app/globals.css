@@ -1,26 +1,53 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* Identidad visual VOLAR – Agencia de Viajes */
+@theme {
+  --color-volar-navy: #123b65; /* azul principal */
+  --color-volar-blue: #247ba0; /* azul secundario */
+  --color-volar-teal: #39c6c8; /* turquesa / acento */
+  --color-volar-bg: #f7fafc; /* fondo */
+  --color-volar-ink: #172b3a; /* texto */
+
+  --color-volar-navy-dark: #0c2a49;
+  --color-volar-teal-dark: #23a3a5;
+  --color-volar-mist: #e8f1f7;
+  --color-volar-line: #dbe5ee;
+  --color-volar-muted: #5b6f80;
+
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
+
+  --shadow-card: 0 1px 2px rgb(18 59 101 / 0.06), 0 8px 24px -12px rgb(18 59 101 / 0.18);
+  --shadow-card-hover: 0 2px 4px rgb(18 59 101 / 0.08), 0 18px 40px -16px rgb(18 59 101 / 0.28);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  body {
+    background-color: var(--color-volar-bg);
+    color: var(--color-volar-ink);
+    font-family: var(--font-sans);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-volar-teal);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: rgb(57 198 200 / 0.3);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

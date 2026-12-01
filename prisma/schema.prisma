@@ -1,0 +1,174 @@
+// Esquema de datos de VOLAR – Agencia de Viajes
+// Prisma 7 + MySQL 8 (driver adapter: @prisma/adapter-mariadb)
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum Rol {
+  CLIENTE
+  ADMIN
+}
+
+enum EstadoReserva {
+  PENDIENTE
+  CONFIRMADA
+  CANCELADA
+}
+
+enum EstadoPago {
+  PENDIENTE
+  APROBADO
+  RECHAZADO
+}
+
+enum MetodoPago {
+  TARJETA_PRUEBA
+  TRANSFERENCIA_SIMULADA
+}
+
+model Usuario {
+  id           Int       @id @default(autoincrement())
+  nombre       String    @db.VarChar(80)
+  apellido     String    @db.VarChar(80)
+  email        String    @unique @db.VarChar(191)
+  passwordHash String    @db.VarChar(100)
+  telefono     String?   @db.VarChar(30)
+  rol          Rol       @default(CLIENTE)
+  activo       Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  reservas     Reserva[]
+  sesiones     Sesion[]
+
+  @@index([rol])
+  @@map("usuarios")
+}
+
+// Sesiones de servidor: la cookie contiene un token aleatorio;
+// en la base de datos solo se guarda su hash SHA-256.
+model Sesion {
+  id        Int      @id @default(autoincrement())
+  tokenHash String   @unique @db.Char(64)
+  usuarioId Int
+  expiraEn  DateTime
+  createdAt DateTime @default(now())
+  usuario   Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId])
+  @@index([expiraEn])
+  @@map("sesiones")
+}
+
+// Registro de intentos de inicio de sesión para limitar ataques de fuerza
+// bruta. Se guarda en MySQL porque en Vercel (serverless) no hay memoria compartida.
+model IntentoLogin {
+  id        Int      @id @default(autoincrement())
+  email     String   @db.VarChar(191)
+  exitoso   Boolean
+  createdAt DateTime @default(now())
+
+  @@index([email, createdAt])
+  @@map("intentos_login")
+}
+
+model Destino {
+  id          Int       @id @default(autoincrement())
+  nombre      String    @db.VarChar(120)
+  slug        String    @unique @db.VarChar(140)
+  pais        String    @db.VarChar(80)
+  descripcion String    @db.Text
+  imagen      String    @db.VarChar(500)
+  destacado   Boolean   @default(false)
+  activo      Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  paquetes    Paquete[]
+
+  @@index([pais])
+  @@index([activo, destacado])
+  @@map("destinos")
+}
+
+model Paquete {
+  id           Int       @id @default(autoincrement())
+  nombre       String    @db.VarChar(150)
+  slug         String    @unique @db.VarChar(170)
+  descripcion  String    @db.Text
+  precio       Decimal   @db.Decimal(12, 2) // precio por pasajero
+  duracionDias Int
+  capacidad    Int // pasajeros máximos por fecha de salida
+  imagen       String    @db.VarChar(500)
+  incluye      Json?
+  destacado    Boolean   @default(false)
+  activo       Boolean   @default(true)
+  destinoId    Int
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  destino      Destino   @relation(fields: [destinoId], references: [id], onDelete: Restrict)
+  reservas     Reserva[]
+
+  @@index([destinoId])
+  @@index([activo, precio])
+  @@index([duracionDias])
+  @@map("paquetes")
+}
+
+model Reserva {
+  id             Int           @id @default(autoincrement())
+  codigo         String        @unique @db.VarChar(16)
+  fechaViaje     DateTime      @db.Date
+  pasajeros      Int
+  precioUnitario Decimal       @db.Decimal(12, 2) // copia del precio aplicado
+  precioTotal    Decimal       @db.Decimal(12, 2)
+  estado         EstadoReserva @default(PENDIENTE)
+  notas          String?       @db.Text
+  usuarioId      Int
+  paqueteId      Int
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  usuario        Usuario       @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  paquete        Paquete       @relation(fields: [paqueteId], references: [id], onDelete: Restrict)
+  pago           Pago?
+
+  @@index([paqueteId, fechaViaje, estado])
+  @@index([usuarioId, createdAt])
+  @@index([estado])
+  @@map("reservas")
+}
+
+// Pago simulado: nunca se guardan datos bancarios ni de tarjetas.
+model Pago {
+  id         Int        @id @default(autoincrement())
+  metodo     MetodoPago
+  referencia String     @unique @db.VarChar(40)
+  monto      Decimal    @db.Decimal(12, 2)
+  estado     EstadoPago @default(PENDIENTE)
+  intentos   Int        @default(1)
+  reservaId  Int        @unique
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+  reserva    Reserva    @relation(fields: [reservaId], references: [id], onDelete: Cascade)
+
+  @@index([estado])
+  @@map("pagos")
+}
+
+model Mensaje {
+  id        Int      @id @default(autoincrement())
+  nombre    String   @db.VarChar(120)
+  email     String   @db.VarChar(191)
+  asunto    String   @db.VarChar(150)
+  contenido String   @db.Text
+  leido     Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([leido, createdAt])
+  @@map("mensajes")
+}
