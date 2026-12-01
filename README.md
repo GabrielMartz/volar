@@ -78,9 +78,10 @@ git push -u origin main
 ### Paso 3 · Crear el proyecto en Vercel
 
 1. **Add New → Project** e importa el repositorio de GitHub.
-2. Framework: **Next.js** (se detecta solo). No cambies los comandos de build: Vercel usa
-   automáticamente el script `vercel-build` de `package.json`, que **crea las tablas, carga los datos y compila**:
-   `prisma generate && prisma migrate deploy && prisma db seed && next build`.
+2. Framework: **Next.js** (se detecta solo). **No** pongas un *Build Command* personalizado.
+   El script `build` detecta que corre en Vercel (`VERCEL=1`) y, antes de compilar, ejecuta
+   `scripts/prepare-db.mjs`: **crea las tablas** (`prisma migrate deploy`) y **carga los datos** (`prisma db seed`).
+   En tu equipo ese paso se omite, así que `npm run build` local no necesita base de datos.
 3. En **Environment Variables** añade (para *Production* y *Preview*):
 
    | Variable | Valor |
@@ -144,8 +145,7 @@ npm run dev                       # http://localhost:3000
 | Script | Descripción |
 |---|---|
 | `npm run dev` | Servidor de desarrollo |
-| `npm run build` / `npm start` | Build y servidor de producción |
-| `npm run vercel-build` | Lo que ejecuta Vercel: generate + migrate deploy + seed + build |
+| `npm run build` / `npm start` | Build y servidor de producción (en Vercel también migra y ejecuta el seed) |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | Genera tipos de rutas y ejecuta `tsc` |
 | `npm run check` | Lint + typecheck |
